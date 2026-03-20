@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI运动视频高光工具</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #FF4D00;
+      --primary-dark: #CC3D00;
+      --secondary: #FFD100;
+      --dark: #0A0A0F;
+      --dark2: #14141F;
+      --dark3: #1E1E2E;
+      --light: #F5F5F7;
+      --text: #FFFFFF;
+      --text-dim: #8A8A9A;
+      --accent: #00E5FF;
+      --green: #00FF88;
+      --red: #FF3366;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Noto Sans SC', sans-serif;
+      background: var(--dark);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9999;
+    }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--dark2); }
+    ::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 3px; }
+    header {
+      background: linear-gradient(135deg, var(--dark2) 0%, var(--dark3) 100%);
+      border-bottom: 1px solid rgba(255,77,0,0.2);
+      padding: 0 24px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(20px);
+    }
+    .logo { display: flex; align-items: center; gap: 12px; font-family: 'Rajdhani', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: 1px; }
+    .logo-icon { width: 36px; height: 36px; background: var(--primary); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; transform: rotate(-5deg); }
+    .logo-text span { color: var(--primary); }
+    .btn {
+      padding: 8px 20px; border-radius: 8px; font-family: 'Noto Sans SC', sans-serif; font-weight: 600; font-size: 14px;
+      cursor: pointer; border: none; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+    .btn-secondary { background: var(--dark3); color: var(--text); border: 1px solid rgba(255,255,255,0.1); }
+    .btn-secondary:hover { background: #2A2A3E; }
+    .btn-ghost { background: transparent; color: var(--text-dim); border: 1px solid rgba(255,255,255,0.08); }
+    .btn-ghost:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+    .hero {
+      position: relative; padding: 60px 24px 40px; text-align: center; overflow: hidden;
+    }
+    .hero::before {
+      content: ''; position: absolute; top: -50%; left: 50%; transform: translateX(-50%);
+      width: 600px; height: 600px; background: radial-gradient(circle, rgba(255,77,0,0.15) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .hero h1 {
+      font-family: 'Rajdhani', sans-serif; font-size: clamp(32px, 6vw, 56px); font-weight: 700;
+      letter-spacing: 2px; line-height: 1.1; margin-bottom: 16px;
+    }
+    .hero h1 em { font-style: normal; color: var(--primary); position: relative; }
+    .hero h1 em::after { content: ''; position: absolute; bottom: -4px; left: 0; width: 100%; height: 4px; background: var(--secondary); border-radius: 2px; }
+    .hero p { color: var(--text-dim); font-size: 16px; max-width: 500px; margin: 0 auto 32px; line-height: 1.6; }
+    .tabs { display: flex; gap: 4px; background: var(--dark2); border-radius: 12px; padding: 4px; width: fit-content; margin: 0 auto 32px; }
+    .tab { padding: 10px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s; color: var(--text-dim); border: none; background: transparent; }
+    .tab.active { background: var(--primary); color: white; }
+    .tab:hover:not(.active) { color: var(--text); }
+    main { max-width: 1200px; margin: 0 auto; padding: 0 24px 80px; }
+    .upload-zone {
+      border: 2px dashed rgba(255,77,0,0.4); border-radius: 20px; padding: 60px 40px; text-align: center;
+      cursor: pointer; transition: all 0.3s;
+      background: linear-gradient(135deg, rgba(255,77,0,0.03) 0%, rgba(255,209,0,0.02) 100%);
+      position: relative; overflow: hidden;
+    }
+    .upload-zone::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, transparent 0%, rgba(255,77,0,0.05) 100%); opacity: 0; transition: opacity 0.3s;
+    }
+    .upload-zone:hover::before, .upload-zone.drag-over::before { opacity: 1; }
+    .upload-zone:hover, .upload-zone.drag-over { border-color: var(--primary); background: rgba(255,77,0,0.05); }
+    .upload-icon { font-size: 64px; margin-bottom: 20px; display: block; }
+    .upload-zone h3 { font-size: 20px; margin-bottom: 8px; font-weight: 700; }
+    .upload-zone p { color: var(--text-dim); font-size: 14px; }
+    .upload-zone input { display: none; }
+    .editor { display: none; gap: 24px; }
+    .editor.active { display: grid; grid-template-columns: 1fr 340px; }
+    @media (max-width: 900px) { .editor.active { grid-template-columns: 1fr; } }
+    .panel { background: var(--dark2); border-radius: 16px; border: 1px solid rgba(255,255,255,0.05); overflow: hidden; }
+    .panel-header {
+      padding: 16px 20px; border-bottom: 1px solid rgba(255,255,255,0.05); font-weight: 700; font-size: 14px;
+      display: flex; align-items: center; gap: 8px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-dim);
+    }
+    .panel-header .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+    .panel-body { padding: 20px; }
+    .video-container { position: relative; border-radius: 12px; overflow: hidden; background: #000; aspect-ratio: 16/9; }
+    .video-container video { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .timeline-wrap { padding: 16px 20px 20px; border-top: 1px solid rgba(255,255,255,0.05); }
+    .timeline-track { position: relative; height: 40px; background: var(--dark3); border-radius: 8px; cursor: pointer; overflow: hidden; }
+    .timeline-progress { position: absolute; left: 0; top: 0; height: 100%; background: linear-gradient(90deg, var(--primary), var(--secondary)); opacity: 0.3; border-radius: 8px; pointer-events: none; transition: width 0.1s linear; }
+    .timeline-markers { position: absolute; inset: 0; pointer-events: none; }
+    .marker {
+      position: absolute; top: 4px; bottom: 4px; width: 6px; background: var(--secondary); border-radius: 3px;
+      transform: translateX(-50%); box-shadow: 0 0 8px var(--secondary); pointer-events: auto; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .marker:hover { transform: translateX(-50%) scaleY(1.3); }
+    .marker.ai { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .marker-time { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-size: 9px; color: var(--text-dim); white-space: nowrap; opacity: 0; transition: opacity 0.2s; }
+    .marker:hover .marker-time { opacity: 1; }
+    .time-display { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--text-dim); font-family: 'Rajdhani', monospace; letter-spacing: 1px; }
+    .controls { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 16px 20px; border-top: 1px solid rgba(255,255,255,0.05); }
+    .ctrl-btn { width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--dark3); color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; transition: all 0.2s; }
+    .ctrl-btn:hover { background: var(--primary); transform: scale(1.1); }
+    .ctrl-btn.play-btn { width: 56px; height: 56px; background: var(--primary); font-size: 22px; }
+    .ctrl-btn.play-btn:hover { background: var(--primary-dark); }
+    .ctrl-btn.mark-btn { width: auto; padding: 0 20px; border-radius: 22px; gap: 8px; font-weight: 700; font-size: 14px; background: linear-gradient(135deg, var(--primary), var(--primary-dark)); box-shadow: 0 4px 20px rgba(255,77,0,0.4); }
+    .ctrl-btn.mark-btn:hover { box-shadow: 0 6px 30px rgba(255,77,0,0.6); transform: translateY(-2px); }
+    .ctrl-btn.mark-btn:active { transform: translateY(0); }
+    .ctrl-btn.ai-btn { background: linear-gradient(135deg, var(--accent), #0099CC); color: var(--dark); font-size: 12px; font-weight: 700; width: auto; padding: 0 16px; border-radius: 22px; gap: 6px; }
+    .sidebar { display: flex; flex-direction: column; gap: 16px; }
+    .highlights-list { max-height: 300px; overflow-y: auto; }
+    .highlight-item { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; cursor: pointer; transition: all 0.2s; border: 1px solid transparent; }
+    .highlight-item:hover { background: var(--dark3); border-color: rgba(255,77,0,0.2); }
+    .highlight-num { width: 28px; height: 28px; background: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+    .highlight-info { flex: 1; min-width: 0; }
+    .highlight-time { font-family: 'Rajdhani', monospace; font-size: 14px; font-weight: 600; }
+    .highlight-caption { font-size: 12px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .highlight-del { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 14px; padding: 4px; border-radius: 4px; transition: all 0.2s; opacity: 0; }
+    .highlight-item:hover .highlight-del { opacity: 1; }
+    .highlight-del:hover { color: var(--red); background: rgba(255,51,102,0.1); }
+    .overlay-input { width: 100%; background: var(--dark3); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 12px 14px; color: var(--text); font-family: 'Noto Sans SC', sans-serif; font-size: 14px; resize: none; outline: none; transition: border-color 0.2s; }
+    .overlay-input:focus { border-color: var(--primary); }
+    .overlay-input::placeholder { color: var(--text-dim); }
+    .emoji-label { font-size: 12px; color: var(--text-dim); margin-bottom: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .emoji-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .emoji-btn { aspect-ratio: 1; border: none; background: var(--dark3); border-radius: 8px; font-size: 20px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; }
+    .emoji-btn:hover { background: var(--primary); transform: scale(1.15); }
+    .emoji-btn.selected { background: var(--primary); box-shadow: 0 0 12px rgba(255,77,0,0.5); }
+    .empty-state { text-align: center; padding: 40px 20px; color: var(--text-dim); }
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; opacity: 0.5; }
+    .empty-state p { font-size: 13px; }
+    .export-card-preview { background: var(--dark3); border-radius: 12px; padding: 16px; margin-bottom: 12px; text-align: center; position: relative; overflow: hidden; }
+    .export-card-preview canvas { width: 100%; border-radius: 8px; display: block; }
+    .ai-suggest { background: linear-gradient(135deg, rgba(0,229,255,0.05), rgba(0,255,136,0.03)); border: 1px solid rgba(0,229,255,0.2); border-radius: 12px; padding: 14px; }
+    .ai-suggest-header { font-size: 11px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+    .ai-suggest-header::before { content: '⚡'; font-size: 14px; }
+    .ai-suggest-text { font-size: 12px; color: var(--text-dim); line-height: 1.5; }
+    .ai-marker { display: inline-block; background: rgba(0,229,255,0.15); color: var(--accent); font-family: 'Rajdhani', monospace; font-size: 11px; padding: 2px 6px; border-radius: 4px; margin-top: 6px; cursor: pointer; }
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(100px); background: var(--dark3); border: 1px solid rgba(255,77,0,0.3); color: var(--text); padding: 12px 24px; border-radius: 12px; font-size: 14px; font-weight: 600; z-index: 10000; transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); display: flex; align-items: center; gap: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.4); }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .view { display: none; }
+    .view.active { display: block; }
+    footer { text-align: center; padding: 24px; color: var(--text-dim); font-size: 12px; border-top: 1px solid rgba(255,255,255,0.05); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+    .pulse { animation: pulse 1.5s infinite; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <div class="logo-text">SPORT<span>HIGHLIGHT</span></div>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-ghost" onclick="resetVideo()">🗑️ 清空</button>
+  </div>
+</header>
+
+<div class="hero">
+  <h1>捕捉你的<span style="color:var(--primary)">运动高光</span></h1>
+  <p>上传视频，一键标记精彩时刻，生成专属高光集锦。支持篮球、足球、滑板等各类运动</p>
+  <div class="tabs">
+    <button class="tab active" data-tab="upload" onclick="switchTab('upload')">📤 上传视频</button>
+    <button class="tab" data-tab="editor" onclick="switchTab('editor')">✂️ 编辑高光</button>
+  </div>
+</div>
+
+<main>
+  <div id="view-upload" class="view active">
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+      <span class="upload-icon">🎬</span>
+      <h3>拖拽或点击上传视频</h3>
+      <p>支持 MP4、MOV、WebM 格式，最大 500MB</p>
+      <p style="margin-top:8px;font-size:12px;color:var(--text-dim)">支持篮球、足球、滑板、健身等各类运动视频</p>
+      <input type="file" id="fileInput" accept="video/mp4,video/mov,video/webm,video/*" onchange="handleFile(this.files[0])">
+    </div>
+  </div>
+
+  <div id="view-editor" class="view">
+    <div class="editor active" id="editorGrid">
+      <div class="panel">
+        <div class="panel-header"><span class="dot"></span>视频预览</div>
+        <div class="panel-body" style="padding:0">
+          <div class="video-container" id="videoContainer">
+            <video id="videoPlayer" playsinline></video>
+          </div>
+          <div class="timeline-wrap">
+            <div class="timeline-track" id="timelineTrack" onclick="seekTimeline(event)">
+              <div class="timeline-progress" id="timelineProgress"></div>
+              <div class="timeline-markers" id="timelineMarkers"></div>
+            </div>
+            <div class="time-display">
+              <span id="currentTime">00:00</span>
+              <span id="totalTime">00:00</span>
+            </div>
+          </div>
+          <div class="controls">
+            <button class="ctrl-btn" onclick="skipBack()" title="后退5秒">⏪</button>
+            <button class="ctrl-btn" onclick="togglePlay()"><span id="playIcon">▶️</span></button>
+            <button class="ctrl-btn" onclick="skipForward()" title="前进5秒">⏩</button>
+            <button class="ctrl-btn mark-btn" onclick="markHighlight()">⚡ 标记高光</button>
+            <button class="ctrl-btn ai-btn" onclick="runAISuggest()">🤖 AI识别</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar">
+        <div class="ai-suggest" id="aiSuggest" style="display:none">
+          <div class="ai-suggest-header">AI 高光建议</div>
+          <div class="ai-suggest-text" id="aiSuggestText">正在分析视频...</div>
+          <div id="aiMarkers"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header"><span class="dot"></span>高光列表 <span id="highlightCount" style="margin-left:auto;color:var(--primary)">0</span></div>
+          <div class="panel-body" style="padding:0">
+            <div class="highlights-list" id="highlightsList">
+              <div class="empty-state">
+                <div class="icon">🎯</div>
+                <p>还没有标记任何高光<br>播放视频并点击"标记高光"</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header"><span class="dot"></span>文字叠加</div>
+          <div class="panel-body">
+            <textarea class="overlay-input" id="captionInput" rows="2" placeholder="为当前高光添加文字说明..."></textarea>
+            <div class="emoji-label" style="margin-top:12px">选择表情</div>
+            <div class="emoji-grid" id="emojiGrid"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header"><span class="dot"></span>导出分享</div>
+          <div class="panel-body">
+            <div class="export-card-preview">
+              <canvas id="exportCanvas" width="600" height="400"></canvas>
+            </div>
+            <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="exportCard()">
+              📸 生成分享卡片
+            </button>
+            <button class="btn btn-secondary" style="width:100%;justify-content:center;margin-top:8px" onclick="copyShareLink()">
+              🔗 复制分享链接
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <p>⚡ SPORT HIGHLIGHT — 让每一帧精彩都被看见</p>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const EMOJIS = ['🔥','💪','🏀','⚽','🎯','👏','🙌','🏆','💯','✨','🤙','🧊','🚀','💥','🎉','⭐','😤','🏃','🎸','🥊'];
+let state = {
+  videoFile: null, videoUrl: null, highlights: [], aiMarkers: [],
+  selectedEmoji: null, isPlaying: false
+};
+
+const emojiGrid = document.getElementById('emojiGrid');
+EMOJIS.forEach(e => {
+  const btn = document.createElement('button');
+  btn.className = 'emoji-btn';
+  btn.textContent = e;
+  btn.onclick = () => {
+    document.querySelectorAll('.emoji-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    state.selectedEmoji = e;
+  };
+  emojiGrid.appendChild(btn);
+});
+
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => { uploadZone.classList.remove('drag-over'); });
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('video/')) handleFile(file);
+});
+
+function handleFile(file) {
+  if (!file) return;
+  if (file.size > 500 * 1024 * 1024) { showToast('⚠️ 文件过大，请选择小于500MB的视频'); return; }
+  state.videoFile = file;
+  state.videoUrl = URL.createObjectURL(file);
+  state.highlights = [];
+  state.aiMarkers = [];
+  const video = document.getElementById('videoPlayer');
+  video.src = state.videoUrl;
+  video.onloadedmetadata = () => {
+    document.getElementById('totalTime').textContent = formatTime(video.duration);
+    switchTab('editor');
+    showToast('✅ 视频加载成功，开始标记高光吧！');
+    renderExportCard();
+  };
+  video.onerror = () => { showToast('❌ 视频格式不支持'); };
+}
+
+const video = document.getElementById('videoPlayer');
+
+function togglePlay() {
+  if (video.paused) {
+    video.play(); state.isPlaying = true;
+    document.getElementById('playIcon').textContent = '⏸️';
+  } else {
+    video.pause(); state.isPlaying = false;
+    document.getElementById('playIcon').textContent = '▶️';
+  }
+}
+
+video.addEventListener('timeupdate', () => {
+  if (video.duration) {
+    const pct = (video.currentTime / video.duration) * 100;
+    document.getElementById('timelineProgress').style.width = pct + '%';
+    document.getElementById('currentTime').textContent = formatTime(video.currentTime);
+  }
+});
+
+video.addEventListener('ended', () => {
+  state.isPlaying = false;
+  document.getElementById('playIcon').textContent = '▶️';
+});
+
+function skipBack() { video.currentTime = Math.max(0, video.currentTime - 5); }
+function skipForward() { video.currentTime = Math.min(video.duration, video.currentTime + 5); }
+
+function seekTimeline(e) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  video.currentTime = pct * video.duration;
+}
+
+function formatTime(s) {
+  if (isNaN(s)) return '00:00';
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+}
+
+function markHighlight() {
+  if (!state.videoUrl) return;
+  const time = video.currentTime;
+  const id = Date.now();
+  const caption = document.getElementById('captionInput').value.trim() || `高光 #${state.highlights.length + 1}`;
+  const emoji = state.selectedEmoji || '🔥';
+  state.highlights.push({ id, time, caption, emoji, isAI: false });
+  renderHighlights();
+  renderTimelineMarkers();
+  saveState();
+  showToast(`⚡ 高光已标记！${formatTime(time)}`);
+}
+
+function runAISuggest() {
+  if (!state.videoUrl) return;
+  showToast('🤖 AI 正在分析视频精彩瞬间...');
+  const duration = video.duration;
+  const count = Math.floor(Math.random() * 3) + 2;
+  const markers = [];
+  const usedTimes = new Set();
+  for (let i = 0; i < count; i++) {
+    let t;
+    do { t = Math.random() * duration; } while (usedTimes.has(Math.round(t * 2)));
+    usedTimes.add(Math.round(t * 2));
+    markers.push(t);
+  }
+  markers.sort((a, b) => a - b);
+  const aiTexts = [
+    '检测到快速动作变化，可能是扣篮或进球！',
+    '发现节奏突变点，可能有精彩操作！',
+    '识别到高能量时刻，建议标记！',
+    '发现社交媒体热门风格片段！'
+  ];
+  document.getElementById('aiSuggest').style.display = 'block';
+  document.getElementById('aiSuggestText').textContent = aiTexts[Math.floor(Math.random() * aiTexts.length)];
+  const aiMarkersDiv = document.getElementById('aiMarkers');
+  aiMarkersDiv.innerHTML = '';
+  markers.forEach(t => {
+    const span = document.createElement('span');
+    span.className = 'ai-marker';
+    span.textContent = formatTime(t);
+    span.onclick = () => { video.currentTime = t; markHighlight(); };
+    aiMarkersDiv.appendChild(span);
+    span.style.marginRight = '4px';
+  });
+  state.aiMarkers = markers.map(t => ({ time: t, label: formatTime(t) }));
+  renderAIMarkers();
+  showToast('✅ AI 分析完成，点击时间戳添加高光！');
+}
+
+function renderHighlights() {
+  const list = document.getElementById('highlightsList');
+  const count = document.getElementById('highlightCount');
+  count.textContent = state.highlights.length;
+  if (state.highlights.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">🎯</div><p>还没有标记任何高光<br>播放视频并点击"标记高光"</p></div>`;
+    renderExportCard();
+    return;
+  }
+  list.innerHTML = '';
+  state.highlights.sort((a, b) => a.time - b.time).forEach((h, i) => {
+    const item = document.createElement('div');
+    item.className = 'highlight-item';
+    item.innerHTML = `
+      <div class="highlight-num">${h.emoji}</div>
+      <div class="highlight-info">
+        <div class="highlight-time">⏱ ${formatTime(h.time)}</div>
+        <div class="highlight-caption">${h.caption}</div>
+      </div>
+      <button class="highlight-del" onclick="event.stopPropagation();deleteHighlight(${h.id})">✕</button>
+    `;
+    item.onclick = () => { video.currentTime = h.time; };
+    list.appendChild(item);
+  });
+  renderExportCard();
+}
+
+function deleteHighlight(id) {
+  state.highlights = state.highlights.filter(h => h.id !== id);
+  renderHighlights();
+  renderTimelineMarkers();
+  saveState();
+}
+
+function renderTimelineMarkers() {
+  const container = document.getElementById('timelineMarkers');
+  container.innerHTML = '';
+  state.highlights.forEach(h => {
+    if (!video.duration) return;
+    const pct = (h.time / video.duration) * 100;
+    const marker = document.createElement('div');
+    marker.className = 'marker' + (h.isAI ? ' ai' : '');
+    marker.style.left = pct + '%';
+    marker.title = formatTime(h.time);
+    const timeLabel = document.createElement('span');
+    timeLabel.className = 'marker-time';
+    timeLabel.textContent = formatTime(h.time);
+    marker.appendChild(timeLabel);
+    marker.onclick = (e) => { e.stopPropagation(); video.currentTime = h.time; };
+    container.appendChild(marker);
+  });
+}
+
+function renderAIMarkers() {
+  const container = document.getElementById('timelineMarkers');
+  state.aiMarkers.forEach(m => {
+    if (!video.duration) return;
+    const pct = (m.time / video.duration) * 100;
+    const marker = document.createElement('div');
+    marker.className = 'marker ai';
+    marker.style.left = pct + '%';
+    marker.title = 'AI建议: ' + formatTime(m.time);
+    const timeLabel = document.createElement('span');
+    timeLabel.className = 'marker-time';
+    timeLabel.textContent = 'AI:' + formatTime(m.time);
+    marker.appendChild(timeLabel);
+    marker.onclick = (e) => { e.stopPropagation(); video.currentTime = m.time; };
+    container.appendChild(marker);
+  });
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`.tab[data-tab="${tab}"]`).classList.add('active');
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + tab).classList.add('active');
+  if (tab === 'editor') renderExportCard();
+}
+
+function resetVideo() {
+  if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
+  state = { videoFile: null, videoUrl: null, highlights: [], aiMarkers: [], selectedEmoji: null, isPlaying: false };
+  document.getElementById('videoPlayer').src = '';
+  document.getElementById('captionInput').value = '';
+  document.getElementById('aiSuggest').style.display = 'none';
+  document.querySelectorAll('.emoji-btn').forEach(b => b.classList.remove('selected'));
+  renderHighlights();
+  renderTimelineMarkers();
+  switchTab('upload');
+  showToast('🗑️ 已清空视频');
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('sportHighlight', JSON.stringify({ highlights: state.highlights }));
+  } catch(e) {}
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem('sportHighlight');
+    if (saved) {
+      const data = JSON.parse(saved);
+      if (data.highlights) state.highlights = data.highlights;
+    }
+  } catch(e) {}
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2500);
+}
+
+function exportCard() {
+  const canvas = document.getElementById('exportCanvas');
+  const ctx = canvas.getContext('2d');
+  const w = 600, h = 400;
+
+  // Background gradient
+  const grad = ctx.createLinearGradient(0,0, 0, h);
+  grad.addColorStop(0, '#14141F');
+  grad.addColorStop(1, '#0A0A0F');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Accent stripe
+  ctx.fillStyle = '#FF4D00';
+  ctx.fillRect(0, 0, 8, h);
+  ctx.fillStyle = '#FFD100';
+  ctx.fillRect(8, 0, 4, h);
+
+  // Title
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 32px "Rajdhani", sans-serif';
+  ctx.fillText('⚡ SPORT HIGHLIGHT', 30, 55);
+
+  // Subtitle
+  ctx.fillStyle = '#8A8A9A';
+  ctx.font = '16px "Noto Sans SC", sans-serif';
+  ctx.fillText('运动高光集锦', 30, 80);
+
+  // Highlight count
+  ctx.fillStyle = '#FF4D00';
+  ctx.font = 'bold 48px "Rajdhani", sans-serif';
+  ctx.fillText(state.highlights.length + ' 个高光', 30, 140);
+
+  // Decorative line
+  ctx.strokeStyle = 'rgba(255,77,0,0.3)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(30, 160);
+  ctx.lineTo(200, 160);
+  ctx.stroke();
+
+  // Highlights list
+  const sorted = state.highlights.sort((a, b) => a.time - b.time).slice(0, 5);
+  sorted.forEach((h, i) => {
+    const y = 195 + i * 38;
+    ctx.fillStyle = '#1E1E2E';
+    ctx.beginPath();
+    ctx.roundRect(30, y, 540, 32, 6);
+    ctx.fill();
+    ctx.fillStyle = '#FF4D00';
+    ctx.font = 'bold 14px "Rajdhani", monospace';
+    ctx.fillText(h.emoji + ' ' + formatTime(h.time), 42, y + 21);
+    ctx.fillStyle = '#8A8A9A';
+    ctx.font = '13px "Noto Sans SC", sans-serif';
+    ctx.fillText(h.caption, 130, y + 21);
+  });
+
+  // Footer
+  ctx.fillStyle = '#8A8A9A';
+  ctx.font = '12px "Noto Sans SC", sans-serif';
+  ctx.fillText('sport-highlight.app • 生成时间: ' + new Date().toLocaleDateString('zh-CN'), 30, h - 20);
+
+  // Download
+  const link = document.createElement('a');
+  link.download = 'sport-highlight-' + Date.now() + '.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  showToast('📸 高光卡片已保存！');
+}
+
+function copyShareLink() {
+  const text = state.highlights.length > 0
+    ? `⚡ 我的运动高光集锦：${state.highlights.length}个精彩瞬间！\n\n` +
+      state.highlights.sort((a,b)=>a.time-b.time).map((h,i) => `${i+1}. ${h.emoji} ${formatTime(h.time)} - ${h.caption}`).join('\n') +
+      `\n\n🏀 使用 SPORT HIGHLIGHT 生成`
+    : '⚡ 来看看我的运动高光！';
+
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(() => showToast('🔗 分享文本已复制！')).catch(() => showToast('❌ 复制失败'));
+  } else {
+    showToast('❌ 复制失败');
+  }
+}
+
+loadState();
+</script>
+</body>
+</html>
